@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Yu-Gi-Oh! Card Collection Gallery</title>
+<style>
+  :root {
+    --bg: #101014;
+    --panel: #181820;
+    --card: #222230;
+    --text: #f4f1ea;
+    --muted: #b9b3a7;
+    --gold: #d7a740;
+    --line: rgba(255,255,255,.12);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background: radial-gradient(circle at top, #2a2418 0, var(--bg) 42%);
+    color: var(--text);
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 18px 48px; }
+  .hero {
+    background: linear-gradient(135deg, rgba(215,167,64,.18), rgba(255,255,255,.04));
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 24px;
+    margin-bottom: 18px;
+  }
+  h1 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 48px); }
+  .subtitle { color: var(--muted); margin: 0; line-height: 1.5; }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; margin: 18px 0; }
+  .stat {
+    background: rgba(255,255,255,.06);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 14px;
+  }
+  .stat b { display:block; font-size: 24px; color: var(--gold); }
+  .controls {
+    display: grid;
+    grid-template-columns: 1.3fr .8fr .8fr .8fr;
+    gap: 10px;
+    margin: 18px 0 22px;
+  }
+  input, select {
+    width: 100%;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 14px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 18px;
+  }
+  .ygo-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 16px 40px rgba(0,0,0,.22);
+    transition: transform .18s ease, border-color .18s ease;
+  }
+  .ygo-card:hover { transform: translateY(-4px); border-color: rgba(215,167,64,.7); }
+  .imgbox {
+    aspect-ratio: 421 / 614;
+    background: #111;
+    display: grid;
+    place-items: center;
+  }
+  .imgbox img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .placeholder { color: var(--muted); padding: 18px; text-align: center; font-size: 13px; }
+  .body { padding: 12px; }
+  .name { font-weight: 700; font-size: 14px; line-height: 1.25; min-height: 36px; }
+  .meta { color: var(--muted); font-size: 12px; line-height: 1.45; margin-top: 7px; }
+  .price { margin-top: 10px; color: var(--gold); font-weight: 800; }
+  .badge {
+    display: inline-block;
+    margin-top: 8px;
+    border: 1px solid rgba(215,167,64,.45);
+    border-radius: 999px;
+    padding: 4px 8px;
+    color: #f5d481;
+    font-size: 11px;
+  }
+  .note { color: var(--muted); font-size: 12px; line-height: 1.5; margin-top: 18px; }
+  @media (max-width: 760px) {
+    .controls { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <h1>Yu-Gi-Oh! Card Collection</h1>
+    <p class="subtitle">A searchable, sortable visual gallery for your card list. Images load from YGOPRODeck’s public API for previewing.</p>
+    <div class="stats">
+      <div class="stat"><b id="totalCards">0</b>Cards</div>
+      <div class="stat"><b id="totalValue">$0</b>Total Market Value</div>
+      <div class="stat"><b id="shownCards">0</b>Currently Showing</div>
+    </div>
+  </section>
+
+  <div class="controls">
+    <input id="search" type="search" placeholder="Search by card, set, number, or rarity..." />
+    <select id="setFilter"><option value="">All Sets</option></select>
+    <select id="rarityFilter"><option value="">All Rarities</option></select>
+    <select id="sort">
+      <option value="price-desc">Price: High to Low</option>
+      <option value="price-asc">Price: Low to High</option>
+      <option value="name-asc">Name: A to Z</option>
+      <option value="set-asc">Set: A to Z</option>
+    </select>
+  </div>
+
+  <main id="grid" class="grid"></main>
+
+  <p class="note">
+    Google Sites tip: use Insert → Embed → Embed code, then paste this full HTML. For heavy public traffic, download and host images yourself instead of hotlinking API images.
+  </p>
+</div>
+
+<script>
+const COLLECTION = [
+  {
+    "set": "American God Cards",
+    "name": "Obelisk the Tormentor (Secret Rare)",
+    "cardNumber": "GBI-002",
+    "rarity": "Secret Rare",
+    "price": 178.56
+  },
+  {
+    "set": "American God Cards",
+    "name": "The Winged Dragon of Ra (Secret Rare)",
+    "cardNumber": "GBI-003",
+    "rarity": "Secret Rare",
+    "price": 162.06
+  },
+  {
+    "set": "American God Cards",
+    "name": "The Winged Dragon of Ra (Ultra Rare)",
+    "cardNumber": "GBI-003",
+    "rarity": "Ultra Rare",
+    "price": 28.27
+  },
+  {
+    "set": "Duelist of the Roses",
+    "name": "Beta the Magnet Warrior",
+    "cardNumber": "DOR-002",
+    "rarity": "Secret Rare",
+    "price": 11.62
+  },
+  {
+    "set": "Duelist of the Roses",
+    "name": "Gamma the Magnet Warrior",
+    "cardNumber": "DOR-003",
+    "rarity": "Secret Rare",
+    "price": 7.49
+  },
+  {
+    "set": "Invasion of Chaos",
+    "name": "Black Luster Soldier - Envoy of the Beginning",
+    "cardNumber": "IOC-025",
+    "rarity": "Ultra Rare",
+    "price": 210.2
+  },
+  {
+    "set": "Invasion of Chaos",
+    "name": "Chaos Emperor Dragon - Envoy of the End",
+    "cardNumber": "IOC-000",
+    "rarity": "Secret Rare",
+    "price": 195.49
+  },
+  {
+    "set": "Labyrinth of Nightmare",
+    "name": "Bazoo the Soul-Eater",
+    "cardNumber": "LON-064",
+    "rarity": "Super Rare",
+    "price": 8.25
+  },
+  {
+    "set": "Labyrinth of Nightmare",
+    "name": "Dark Necrofear",
+    "cardNumber": "LON-065",
+    "rarity": "Ultra Rare",
+    "price": 80.26
+  },
+  {
+    "set": "Labyrinth of Nightmare",
+    "name": "Destiny Board",
+    "cardNumber": "LON-088",
+    "rarity": "Ultra Rare",
+    "price": 25.93
+  },
+  {
+    "set": "Labyrinth of Nightmare",
+    "name": "Gemini Elf",
+    "cardNumber": "LON-000",
+    "rarity": "Secret Rare",
+    "price": 67.49
+  },
+  {
+    "set": "Labyrinth of Nightmare",
+    "name": "Magic Cylinder",
+    "cardNumber": "LON-104",
+    "rarity": "Secret Rare",
+    "price": 54.23
+  },
+  {
+    "set": "Labyrinth of Nightmare",
+    "name": "Spirit Message \"N\"",
+    "cardNumber": "LON-090",
+    "rarity": "Rare",
+    "price": 1.99
+  },
+  {
+    "set": "Legacy of Darkness",
+    "name": "Creature Swap",
+    "cardNumber": "LOD-081",
+    "rarity": "Ultra Rare",
+    "price": 21.02
+  },
+  {
+    "set": "Legacy of Darkness",
+    "name": "Injection Fairy Lily",
+    "cardNumber": "LOD-100",
+    "rarity": "Secret Rare",
+    "price": 69.87
+  },
+  {
+    "set": "Legacy of Darkness",
+    "name": "Luster Dragon",
+    "cardNumber": "LOD-050",
+    "rarity": "Super Rare",
+    "price": 7.09
+  },
+  {
+    "set": "Magician's Force",
+    "name": "Dark Magician Girl",
+    "cardNumber": "MFC-000",
+    "rarity": "Secret Rare",
+    "price": 1126.69
+  },
+  {
+    "set": "Magician's Force",
+    "name": "Dark Paladin (1st Edition Artwork)",
+    "cardNumber": "MFC-105",
+    "rarity": "Ultra Rare",
+    "price": 441.43
+  },
+  {
+    "set": "Magician's Force",
+    "name": "Huge Revolution",
+    "cardNumber": "MFC-041",
+    "rarity": "Common",
+    "price": 1.78
+  },
+  {
+    "set": "Magician's Force",
+    "name": "Luster Dragon",
+    "cardNumber": "MFC-058",
+    "rarity": "Ultra Rare",
+    "price": 34.46
+  },
+  {
+    "set": "Magician's Force",
+    "name": "Oppressed People",
+    "cardNumber": "MFC-002",
+    "rarity": "Common",
+    "price": 4.82
+  },
+  {
+    "set": "Magician's Force",
+    "name": "Paladin of White Dragon",
+    "cardNumber": "MFC-026",
+    "rarity": "Ultra Rare",
+    "price": 31.45
+  },
+  {
+    "set": "Magician's Force",
+    "name": "People Running About",
+    "cardNumber": "MFC-001",
+    "rarity": "Common",
+    "price": 0.52
+  },
+  {
+    "set": "Magician's Force",
+    "name": "United Resistance",
+    "cardNumber": "MFC-003",
+    "rarity": "Common",
+    "price": 0.42
+  },
+  {
+    "set": "Magician's Force",
+    "name": "XYZ-Dragon Cannon",
+    "cardNumber": "MFC-052",
+    "rarity": "Ultra Rare",
+    "price": 42.22
+  },
+  {
+    "set": "Magician's Force",
+    "name": "Y-Dragon Head",
+    "cardNumber": "MFC-005",
+    "rarity": "Super Rare",
+    "price": 10.02
+  },
+  {
+    "set": "Magician's Force",
+    "name": "Z-Metal Tank",
+    "cardNumber": "MFC-006",
+    "rarity": "Super Rare",
+    "price": 11.01
+  },
+  {
+    "set": "Magic Ruler",
+    "name": "Blue-Eyes Toon Dragon",
+    "cardNumber": "MRL-000",
+    "rarity": "Secret Rare",
+    "price": 305.36
+  },
+  {
+    "set": "Magic Ruler",
+    "name": "Cyber Jar",
+    "cardNumber": "MRL-077",
+    "rarity": "Rare",
+    "price": 5.09
+  },
+  {
+    "set": "Magic Ruler",
+    "name": "Delinquent Duo",
+    "cardNumber": "MRL-039",
+    "rarity": "Ultra Rare",
+    "price": 96.69
+  },
+  {
+    "set": "Magic Ruler",
+    "name": "Serpent Night Dragon",
+    "cardNumber": "MRL-103",
+    "rarity": "Secret Rare",
+    "price": 114.94
+  },
+  {
+    "set": "Magic Ruler",
+    "name": "Snatch Steal",
+    "cardNumber": "MRL-036",
+    "rarity": "Ultra Rare",
+    "price": 44.7
+  },
+  {
+    "set": "Magic Ruler",
+    "name": "The Forceful Sentry",
+    "cardNumber": "MRL-045",
+    "rarity": "Ultra Rare",
+    "price": 18.16
+  },
+  {
+    "set": "Magic Ruler",
+    "name": "Toon Summoned Skull",
+    "cardNumber": "MRL-073",
+    "rarity": "Ultra Rare",
+    "price": 75.97
+  },
+  {
+    "set": "Magic Ruler",
+    "name": "Toon World",
+    "cardNumber": "MRL-076",
+    "rarity": "Super Rare",
+    "price": 37.74
+  },
+  {
+    "set": "McDonald's Promo",
+    "name": "Millennium Shield",
+    "cardNumber": "MP1-001",
+    "rarity": "Ultra Rare",
+    "price": 90.8
+  },
+  {
+    "set": "Metal Raiders",
+    "name": "Barrel Dragon",
+    "cardNumber": "MRD-126",
+    "rarity": "Ultra Rare",
+    "price": 148.0
+  },
+  {
+    "set": "Metal Raiders",
+    "name": "B. Skull Dragon",
+    "cardNumber": "MRD-018",
+    "rarity": "Ultra Rare",
+    "price": 485.27
+  },
+  {
+    "set": "Metal Raiders",
+    "name": "Change of Heart",
+    "cardNumber": "MRD-060",
+    "rarity": "Ultra Rare",
+    "price": 170.64
+  },
+  {
+    "set": "Metal Raiders",
+    "name": "Gate Guardian",
+    "cardNumber": "MRD-000",
+    "rarity": "Secret Rare",
+    "price": 205.33
+  },
+  {
+    "set": "Metal Raiders",
+    "name": "Kazejin",
+    "cardNumber": "MRD-026",
+    "rarity": "Super Rare",
+    "price": 34.58
+  },
+  {
+    "set": "Metal Raiders",
+    "name": "Kuriboh",
+    "cardNumber": "MRD-071",
+    "rarity": "Super Rare",
+    "price": 84.52
+  },
+  {
+    "set": "Metal Raiders",
+    "name": "Magician of Faith",
+    "cardNumber": "MRD-036",
+    "rarity": "Rare",
+    "price": 26.16
+  },
+  {
+    "set": "Metal Raiders",
+    "name": "Mirror Force",
+    "cardNumber": "MRD-138",
+    "rarity": "Ultra Rare",
+    "price": 242.88
+  },
+  {
+    "set": "Metal Raiders",
+    "name": "Sangan",
+    "cardNumber": "MRD-069",
+    "rarity": "Rare",
+    "price": 11.75
+  },
+  {
+    "set": "Metal Raiders",
+    "name": "Sanga of the Thunder",
+    "cardNumber": "MRD-025",
+    "rarity": "Super Rare",
+    "price": 58.65
+  },
+  {
+    "set": "Metal Raiders",
+    "name": "Solemn Judgment",
+    "cardNumber": "MRD-127",
+    "rarity": "Ultra Rare",
+    "price": 167.34
+  },
+  {
+    "set": "Metal Raiders",
+    "name": "Summoned Skull",
+    "cardNumber": "MRD-003",
+    "rarity": "Ultra Rare",
+    "price": 628.79
+  },
+  {
+    "set": "Metal Raiders",
+    "name": "Time Wizard",
+    "cardNumber": "MRD-065",
+    "rarity": "Ultra Rare",
+    "price": 297.49
+  },
+  {
+    "set": "Metal Raiders",
+    "name": "Witch of the Black Forest",
+    "cardNumber": "MRD-116",
+    "rarity": "Rare",
+    "price": 18.49
+  },
+  {
+    "set": "Pharaoh's Servant",
+    "name": "7 Completed",
+    "cardNumber": "PSV-004",
+    "rarity": "Common",
+    "price": 0.49
+  },
+  {
+    "set": "Pharaoh's Servant",
+    "name": "Graverobber",
+    "cardNumber": "PSV-008",
+    "rarity": "Super Rare",
+    "price": 11.93
+  },
+  {
+    "set": "Pharaoh's Servant",
+    "name": "Jinzo",
+    "cardNumber": "PSV-000",
+    "rarity": "Secret Rare",
+    "price": 474.99
+  },
+  {
+    "set": "Pharaoh's Servant",
+    "name": "Magical Hats",
+    "cardNumber": "PSV-033",
+    "rarity": "Super Rare",
+    "price": 12.15
+  },
+  {
+    "set": "Pharaoh's Servant",
+    "name": "Thousand-Eyes Restrict",
+    "cardNumber": "PSV-084",
+    "rarity": "Ultra Rare",
+    "price": 74.72
+  },
+  {
+    "set": "Pharaonic Guardian",
+    "name": "Lava Golem",
+    "cardNumber": "PGD-107",
+    "rarity": "Secret Rare",
+    "price": 26.62
+  },
+  {
+    "set": "Premium Pack 1",
+    "name": "Magician of Black Chaos",
+    "cardNumber": "PP01-EN001",
+    "rarity": "Secret Rare",
+    "price": 18.98
+  },
+  {
+    "set": "Retro Pack 2",
+    "name": "Blue-Eyes Shining Dragon",
+    "cardNumber": "RP02-EN096",
+    "rarity": "Secret Rare",
+    "price": 447.5
+  },
+  {
+    "set": "Retro Pack 2",
+    "name": "Harpie's Pet Dragon",
+    "cardNumber": "RP02-EN093",
+    "rarity": "Secret Rare",
+    "price": 50.0
+  },
+  {
+    "set": "Soul of the Duelist",
+    "name": "Ectoplasmer (UTR)",
+    "cardNumber": "SOD-EN043",
+    "rarity": "Ultimate Rare",
+    "price": 29.99
+  },
+  {
+    "set": "Soul of the Duelist",
+    "name": "Ojama King (UTR)",
+    "cardNumber": "SOD-EN034",
+    "rarity": "Ultimate Rare",
+    "price": 69.98
+  },
+  {
+    "set": "Starter Deck: Kaiba",
+    "name": "Lord of D.",
+    "cardNumber": "SDK-041",
+    "rarity": "Super Rare",
+    "price": 19.05
+  },
+  {
+    "set": "Starter Deck: Pegasus",
+    "name": "Relinquished",
+    "cardNumber": "SDP-001",
+    "rarity": "Ultra Rare",
+    "price": 11.6
+  },
+  {
+    "set": "Starter Deck: Yugi",
+    "name": "Dark Magician",
+    "cardNumber": "SDY-006",
+    "rarity": "Ultra Rare",
+    "price": 366.26
+  },
+  {
+    "set": "Starter Deck: Yugi",
+    "name": "Soul Exchange",
+    "cardNumber": "SDY-041",
+    "rarity": "Super Rare",
+    "price": 53.3
+  },
+  {
+    "set": "Starter Deck: Yugi Evolution",
+    "name": "Black Luster Soldier",
+    "cardNumber": "SYE-024",
+    "rarity": "Ultra Rare",
+    "price": 25.06
+  },
+  {
+    "set": "The Falsebound Kingdom",
+    "name": "Metalzoa",
+    "cardNumber": "TFK-002",
+    "rarity": "Prismatic Secret Rare",
+    "price": 7.23
+  },
+  {
+    "set": "The Falsebound Kingdom",
+    "name": "Zoa",
+    "cardNumber": "TFK-001",
+    "rarity": "Prismatic Secret Rare",
+    "price": 17.55
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Celtic Guardian",
+    "cardNumber": "LOB-007",
+    "rarity": "Super Rare",
+    "price": 175.68
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Curse of Dragon",
+    "cardNumber": "LOB-066",
+    "rarity": "Super Rare",
+    "price": 363.87
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Exodia the Forbidden One",
+    "cardNumber": "LOB-124",
+    "rarity": "Ultra Rare",
+    "price": 986.25
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Gaia the Dragon Champion",
+    "cardNumber": "LOB-125",
+    "rarity": "Secret Rare",
+    "price": 674.39
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Gaia The Fierce Knight",
+    "cardNumber": "LOB-006",
+    "rarity": "Ultra Rare",
+    "price": 361.24
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Left Arm of the Forbidden One",
+    "cardNumber": "LOB-123",
+    "rarity": "Ultra Rare",
+    "price": 374.98
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Left Leg of the Forbidden One",
+    "cardNumber": "LOB-121",
+    "rarity": "Ultra Rare",
+    "price": 500.0
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Monster Reborn",
+    "cardNumber": "LOB-118",
+    "rarity": "Ultra Rare",
+    "price": 1213.29
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Polymerization",
+    "cardNumber": "LOB-059",
+    "rarity": "Super Rare",
+    "price": 193.57
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Pot of Greed",
+    "cardNumber": "LOB-119",
+    "rarity": "Rare",
+    "price": 69.94
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Red-Eyes B. Dragon",
+    "cardNumber": "LOB-070",
+    "rarity": "Ultra Rare",
+    "price": 1500.0
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Right Arm of the Forbidden One",
+    "cardNumber": "LOB-122",
+    "rarity": "Ultra Rare",
+    "price": 450.0
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Right Leg of the Forbidden One",
+    "cardNumber": "LOB-120",
+    "rarity": "Ultra Rare",
+    "price": 650.0
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Skull Servant",
+    "cardNumber": "LOB-004",
+    "rarity": "Common",
+    "price": 6.86
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Swords of Revealing Light",
+    "cardNumber": "LOB-101",
+    "rarity": "Super Rare",
+    "price": 235.0
+  },
+  {
+    "set": "The Legend of Blue Eyes White Dragon",
+    "name": "Trap Hole",
+    "cardNumber": "LOB-058",
+    "rarity": "Super Rare",
+    "price": 99.85
+  },
+  {
+    "set": "Tournament Pack 2",
+    "name": "Morphing Jar",
+    "cardNumber": "TP2-001",
+    "rarity": "Ultra Rare",
+    "price": 999.99
+  },
+  {
+    "set": "Tournament Pack 4",
+    "name": "Royal Decree",
+    "cardNumber": "TP4-001",
+    "rarity": "Ultra Rare",
+    "price": 381.71
+  },
+  {
+    "set": "Tournament Pack 8",
+    "name": "Magical Arm Shield",
+    "cardNumber": "TP8-EN001",
+    "rarity": "Ultra Rare",
+    "price": 119.97
+  },
+  {
+    "set": "Yu-Gi-Oh! Video Game Promotional Cards",
+    "name": "Metalmorph (Forbidden Memories)",
+    "cardNumber": "FMR-003",
+    "rarity": "Secret Rare",
+    "price": 50.65
+  },
+  {
+    "set": "Yu-Gi-Oh! Video Game Promotional Cards",
+    "name": "Red-Eyes Black Metal Dragon (Forbidden Memories)",
+    "cardNumber": "FMR-001",
+    "rarity": "Prismatic Secret Rare",
+    "price": 244.55
+  }
+];
+
+const API_BASE = "https://db.ygoprodeck.com/api/v7/cardinfo.php?name=";
+const imageCache = new Map();
+
+function displayNameForApi(name) {
+  return name
+    .replace(/ \((Secret Rare|Ultra Rare|1st Edition Artwork|Forbidden Memories|UTR)\)$/i, "")
+    .replace(/^Red-Eyes B\. Dragon$/i, "Red-Eyes Black Dragon");
+}
+
+function money(n) {
+  return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
+
+function unique(arr) {
+  return [...new Set(arr)].sort((a,b) => a.localeCompare(b));
+}
+
+function setupFilters() {
+  const setFilter = document.getElementById("setFilter");
+  const rarityFilter = document.getElementById("rarityFilter");
+  unique(COLLECTION.map(c => c.set)).forEach(v => setFilter.add(new Option(v, v)));
+  unique(COLLECTION.map(c => c.rarity)).forEach(v => rarityFilter.add(new Option(v, v)));
+  document.getElementById("totalCards").textContent = COLLECTION.length;
+  document.getElementById("totalValue").textContent = money(COLLECTION.reduce((sum, c) => sum + c.price, 0));
+}
+
+async function fetchCardImage(cardName) {
+  const apiName = displayNameForApi(cardName);
+  if (imageCache.has(apiName)) return imageCache.get(apiName);
+
+  try {
+    const res = await fetch(API_BASE + encodeURIComponent(apiName));
+    const json = await res.json();
+    const img = json?.data?.[0]?.card_images?.[0]?.image_url || "";
+    imageCache.set(apiName, img);
+    return img;
+  } catch (e) {
+    imageCache.set(apiName, "");
+    return "";
+  }
+}
+
+function getFilteredCards() {
+  const q = document.getElementById("search").value.toLowerCase().trim();
+  const set = document.getElementById("setFilter").value;
+  const rarity = document.getElementById("rarityFilter").value;
+  const sort = document.getElementById("sort").value;
+
+  let cards = COLLECTION.filter(c => {
+    const haystack = `${c.name} ${c.set} ${c.cardNumber} ${c.rarity}`.toLowerCase();
+    return (!q || haystack.includes(q)) && (!set || c.set === set) && (!rarity || c.rarity === rarity);
+  });
+
+  cards.sort((a,b) => {
+    if (sort === "price-desc") return b.price - a.price;
+    if (sort === "price-asc") return a.price - b.price;
+    if (sort === "name-asc") return a.name.localeCompare(b.name);
+    if (sort === "set-asc") return a.set.localeCompare(b.set) || a.name.localeCompare(b.name);
+    return 0;
+  });
+
+  return cards;
+}
+
+async function render() {
+  const grid = document.getElementById("grid");
+  const cards = getFilteredCards();
+  document.getElementById("shownCards").textContent = cards.length;
+
+  grid.innerHTML = cards.map((c, i) => `
+    <article class="ygo-card">
+      <div class="imgbox" id="img-${i}"><div class="placeholder">Loading image...</div></div>
+      <div class="body">
+        <div class="name">${c.name}</div>
+        <div class="meta">${c.set}<br>${c.cardNumber} · ${c.rarity}</div>
+        <div class="price">${money(c.price)}</div>
+        <span class="badge">${c.rarity}</span>
+      </div>
+    </article>
+  `).join("");
+
+  cards.forEach(async (card, i) => {
+    const box = document.getElementById(`img-${i}`);
+    const src = await fetchCardImage(card.name);
+    if (!box) return;
+    box.innerHTML = src
+      ? `<img src="${src}" alt="${card.name}" loading="lazy">`
+      : `<div class="placeholder">Image not found<br>${card.name}</div>`;
+  });
+}
+
+["search", "setFilter", "rarityFilter", "sort"].forEach(id => {
+  document.addEventListener("input", e => { if (e.target.id === id) render(); });
+  document.addEventListener("change", e => { if (e.target.id === id) render(); });
+});
+
+setupFilters();
+render();
+</script>
+</body>
+</html>
